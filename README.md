@@ -36,7 +36,7 @@ immediately after a file is selected.
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/your-username/pdf-expert.git
+git clone https://github.com/jdevnath/pdf-expert.git
 cd pdf-expert
 
 # 2. Create and activate a virtual environment
