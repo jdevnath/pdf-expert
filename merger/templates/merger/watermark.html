@@ -1,0 +1,225 @@
+{% extends "merger/base.html" %}
+{% block title %}Watermark PDF — PDF Expert{% endblock %}
+{% block nav_watermark %}class="active"{% endblock %}
+{% block content %}
+<style>
+  .field-group { margin-bottom: 20px; }
+  .field-group > label { display: block; font-size: 0.875rem; font-weight: 600; color: var(--gray-700); margin-bottom: 8px; }
+  .field-input {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid var(--gray-300);
+    border-radius: 10px;
+    font-size: 0.9rem;
+    color: var(--gray-900);
+    background: #fff;
+    transition: border-color 0.15s;
+    outline: none;
+  }
+  .field-input:focus { border-color: #b45309; }
+
+  /* Opacity */
+  .opacity-row { display: flex; align-items: center; gap: 14px; }
+  .opacity-row input[type=range] { flex: 1; accent-color: #b45309; }
+  .opacity-val { font-size: 0.875rem; font-weight: 600; color: var(--gray-700); min-width: 36px; text-align: right; }
+
+  /* Position grid */
+  .pos-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 48px);
+    grid-template-rows: repeat(3, 48px);
+    gap: 6px;
+    width: fit-content;
+  }
+  .pos-cell { position: relative; }
+  .pos-cell input[type=radio] { position: absolute; opacity: 0; width: 0; height: 0; }
+  .pos-cell label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border: 2px solid var(--gray-200);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    background: var(--gray-50);
+  }
+  .pos-cell label:hover { border-color: #b45309; background: #fff8ee; }
+  .pos-cell input:checked + label {
+    border-color: #b45309;
+    background: #fff3e0;
+  }
+  .pos-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--gray-400);
+    transition: background 0.15s;
+  }
+  .pos-cell input:checked + label .pos-dot { background: #b45309; }
+
+  /* Rotation toggle */
+  .rot-toggle { display: flex; gap: 8px; }
+  .rot-opt { position: relative; flex: 1; }
+  .rot-opt input[type=radio] { position: absolute; opacity: 0; width: 0; height: 0; }
+  .rot-opt label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 8px 10px;
+    border: 2px solid var(--gray-200);
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--gray-600);
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+    background: var(--gray-50);
+    text-align: center;
+  }
+  .rot-opt label:hover { border-color: #b45309; background: #fff8ee; }
+  .rot-opt input:checked + label { border-color: #b45309; background: #fff3e0; color: #b45309; }
+  .rot-icon { font-size: 1.3rem; line-height: 1; }
+</style>
+
+<div class="card-wrap">
+  <div class="card">
+    <h1>Watermark PDF</h1>
+    <p class="sub">Stamp custom text on every page — choose position, rotation, and opacity.</p>
+
+    <div id="download-hint" style="display:none;background:#fff3e0;color:#b45309;border-radius:10px;padding:14px 18px;font-size:.875rem;font-weight:500;margin-bottom:12px;align-items:center;gap:10px;">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
+      Watermark applied — your file is downloading.
+    </div>
+
+    <form method="post" enctype="multipart/form-data" id="watermark-form">
+      {% csrf_token %}
+
+      <div class="drop-zone" id="drop-zone">
+        <svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <p class="dz-label">Drop a PDF file here</p>
+        <p class="dz-hint">or click to browse</p>
+        <input type="file" name="pdf" id="pdf-input" accept="application/pdf" class="hidden">
+      </div>
+
+      <div id="file-info"></div>
+
+      <div id="wm-options" class="hidden">
+
+        <div class="field-group">
+          <label for="wm-text">Watermark text</label>
+          <input type="text" name="text" id="wm-text" class="field-input" value="CONFIDENTIAL" placeholder="e.g. DRAFT, DO NOT COPY">
+        </div>
+
+        <div class="field-group">
+          <label>Position</label>
+          <div class="pos-grid">
+            {% for pos, title in positions %}
+            <div class="pos-cell">
+              <input type="radio" name="position" id="pos-{{ pos }}" value="{{ pos }}" {% if pos == "center-middle" %}checked{% endif %}>
+              <label for="pos-{{ pos }}" title="{{ title }}"><div class="pos-dot"></div></label>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Rotation</label>
+          <div class="rot-toggle">
+            <div class="rot-opt">
+              <input type="radio" name="rotation" id="rot-h" value="horizontal" checked>
+              <label for="rot-h">
+                <span class="rot-icon">━</span>
+                Horizontal
+              </label>
+            </div>
+            <div class="rot-opt">
+              <input type="radio" name="rotation" id="rot-d" value="diagonal">
+              <label for="rot-d">
+                <span class="rot-icon">╱</span>
+                Diagonal
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Opacity</label>
+          <div class="opacity-row">
+            <input type="range" name="opacity" id="opacity-range" min="0.05" max="0.8" step="0.05" value="0.25">
+            <span class="opacity-val" id="opacity-val">25%</span>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="wm-filename">Output filename</label>
+          <input type="text" name="filename" id="wm-filename" class="field-input" value="watermarked.pdf">
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="background:#b45309;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          Apply Watermark
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const dropZone = document.getElementById('drop-zone');
+  const input = document.getElementById('pdf-input');
+  const fileInfo = document.getElementById('file-info');
+  const wmOptions = document.getElementById('wm-options');
+  const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  const opacityRange = document.getElementById('opacity-range');
+  const opacityVal = document.getElementById('opacity-val');
+
+  opacityRange.addEventListener('input', () => {
+    opacityVal.textContent = Math.round(opacityRange.value * 100) + '%';
+  });
+
+  dropZone.addEventListener('click', () => input.click());
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const files = [...e.dataTransfer.files].filter(f => f.type === 'application/pdf');
+    if (files.length) setFile(files[0]);
+  });
+  input.addEventListener('change', () => { if (input.files[0]) setFile(input.files[0]); });
+
+  function setFile(f) {
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    input.files = dt.files;
+    fileInfo.innerHTML = `
+      <div class="file-item" style="border-radius:10px 10px 0 0;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+        </svg>
+        <span class="name">${f.name}</span>
+        <span class="size">${(f.size/1024).toFixed(1)} KB</span>
+      </div>
+      <div class="pdf-info" id="pdf-info-strip">
+        <span class="pdf-info-badge" style="opacity:.5">Loading info…</span>
+      </div>`;
+    wmOptions.classList.remove('hidden');
+    fetchPdfInfo(f, csrfToken).then(d => {
+      const strip = document.getElementById('pdf-info-strip');
+      if (strip && d && !d.error) strip.innerHTML = buildInfoBadges(d, f.size);
+    });
+  }
+
+  document.getElementById('watermark-form').addEventListener('submit', () => {
+    setTimeout(() => { document.getElementById('download-hint').style.display = 'flex'; }, 800);
+  });
+</script>
+{% endblock %}

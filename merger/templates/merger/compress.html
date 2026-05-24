@@ -1,0 +1,167 @@
+{% extends "merger/base.html" %}
+{% block title %}Compress PDF — PDF Expert{% endblock %}
+{% block nav_compress %}class="active"{% endblock %}
+{% block content %}
+<style>
+  .level-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .level-opt { position: relative; }
+  .level-opt input[type=radio] { position: absolute; opacity: 0; width: 0; height: 0; }
+  .level-opt label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 16px;
+    border: 2px solid var(--gray-200);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    background: var(--gray-50);
+  }
+  .level-opt label:hover { border-color: #2e7d32; background: #f1f8f1; }
+  .level-opt input:checked + label { border-color: #2e7d32; background: #e8f5e9; }
+  .level-name { font-size: .875rem; font-weight: 700; color: var(--gray-800); }
+  .level-desc { font-size: .76rem; color: var(--gray-500); }
+  .level-badge {
+    font-size: .7rem; font-weight: 700;
+    padding: 2px 7px; border-radius: 20px;
+    width: fit-content; margin-top: 4px;
+  }
+  .badge-none  { background: #e8f5e9; color: #2e7d32; }
+  .badge-low   { background: #fff8e1; color: #f57f17; }
+  .badge-med   { background: #fff3e0; color: #e65100; }
+  .badge-high  { background: #fce4ec; color: #c62828; }
+</style>
+
+<div class="card-wrap">
+  <div class="card">
+    <h1>Compress PDF</h1>
+    <p class="sub">Reduce your PDF's file size — choose how aggressively to compress images inside the document.</p>
+
+    <div id="download-hint" style="display:none;background:#e8f5e9;color:#2e7d32;border-radius:10px;padding:14px 18px;font-size:.875rem;font-weight:500;margin-bottom:12px;align-items:center;gap:10px;">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
+      Compression complete — your file is downloading.
+    </div>
+
+    <form method="post" enctype="multipart/form-data" id="compress-form">
+      {% csrf_token %}
+
+      <div class="drop-zone" id="drop-zone">
+        <svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#2e7d32" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <p class="dz-label">Drop a PDF file here</p>
+        <p class="dz-hint">or click to browse</p>
+        <input type="file" name="pdf" id="pdf-input" accept="application/pdf" class="hidden">
+      </div>
+
+      <div id="file-info"></div>
+
+      <div id="compress-options" class="hidden">
+        <div style="font-size:.875rem;font-weight:600;color:var(--gray-700);margin-bottom:10px;">Compression level</div>
+        <div class="level-grid">
+          <div class="level-opt">
+            <input type="radio" name="level" id="lvl-lossless" value="lossless" checked>
+            <label for="lvl-lossless">
+              <span class="level-name">Lossless</span>
+              <span class="level-desc">Structure cleanup only — no quality loss</span>
+              <span class="level-badge badge-none">No quality loss</span>
+            </label>
+          </div>
+          <div class="level-opt">
+            <input type="radio" name="level" id="lvl-high" value="high">
+            <label for="lvl-high">
+              <span class="level-name">High quality</span>
+              <span class="level-desc">Images re-encoded at 85% — barely noticeable</span>
+              <span class="level-badge badge-low">~85% image quality</span>
+            </label>
+          </div>
+          <div class="level-opt">
+            <input type="radio" name="level" id="lvl-medium" value="medium">
+            <label for="lvl-medium">
+              <span class="level-name">Balanced</span>
+              <span class="level-desc">Images at 65% — good size/quality trade-off</span>
+              <span class="level-badge badge-med">~65% image quality</span>
+            </label>
+          </div>
+          <div class="level-opt">
+            <input type="radio" name="level" id="lvl-maximum" value="maximum">
+            <label for="lvl-maximum">
+              <span class="level-name">Maximum</span>
+              <span class="level-desc">Images at 40% — smallest file, visible loss</span>
+              <span class="level-badge badge-high">~40% image quality</span>
+            </label>
+          </div>
+        </div>
+
+        <div style="margin-bottom:16px;">
+          <label for="compress-filename" style="display:block;font-size:.875rem;font-weight:600;color:var(--gray-700);margin-bottom:6px;">Output filename</label>
+          <input type="text" name="filename" id="compress-filename" value="compressed.pdf"
+            style="width:100%;padding:10px 14px;border:1.5px solid var(--gray-300);border-radius:10px;font-size:.9rem;outline:none;transition:border-color .15s;"
+            onfocus="this.style.borderColor='#2e7d32'" onblur="this.style.borderColor='var(--gray-300)'">
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="background:#2e7d32;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="8 17 12 21 16 17"/>
+            <line x1="12" y1="12" x2="12" y2="21"/>
+            <path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"/>
+          </svg>
+          Compress PDF
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const dropZone = document.getElementById('drop-zone');
+  const input = document.getElementById('pdf-input');
+  const fileInfo = document.getElementById('file-info');
+  const compressOptions = document.getElementById('compress-options');
+  const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+  dropZone.addEventListener('click', () => input.click());
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const files = [...e.dataTransfer.files].filter(f => f.type === 'application/pdf');
+    if (files.length) setFile(files[0]);
+  });
+  input.addEventListener('change', () => { if (input.files[0]) setFile(input.files[0]); });
+
+  function setFile(f) {
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    input.files = dt.files;
+    fileInfo.innerHTML = `
+      <div class="file-item" style="border-radius:10px 10px 0 0;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2e7d32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+        </svg>
+        <span class="name">${f.name}</span>
+        <span class="size">${(f.size/1024).toFixed(1)} KB</span>
+      </div>
+      <div class="pdf-info" id="pdf-info-strip">
+        <span class="pdf-info-badge" style="opacity:.5">Loading info…</span>
+      </div>`;
+    compressOptions.classList.remove('hidden');
+    fetchPdfInfo(f, csrfToken).then(d => {
+      const strip = document.getElementById('pdf-info-strip');
+      if (strip && d && !d.error) strip.innerHTML = buildInfoBadges(d, f.size);
+    });
+  }
+
+  document.getElementById('compress-form').addEventListener('submit', () => {
+    setTimeout(() => { document.getElementById('download-hint').style.display = 'flex'; }, 800);
+  });
+</script>
+{% endblock %}

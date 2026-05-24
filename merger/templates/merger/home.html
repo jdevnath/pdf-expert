@@ -1,0 +1,140 @@
+{% extends "merger/base.html" %}
+{% block title %}PDF Expert — Free Online PDF Tools{% endblock %}
+{% block content %}
+<style>
+  .hero {
+    background: linear-gradient(135deg, #624C8A 0%, #9b7fc4 100%);
+    color: #fff;
+    padding: 72px 24px 80px;
+    text-align: center;
+  }
+  .hero h1 {
+    font-size: 2.6rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    margin-bottom: 14px;
+  }
+  .hero p {
+    font-size: 1.1rem;
+    opacity: 0.88;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  .tools-section {
+    max-width: 600px;
+    margin: -32px auto 60px;
+    padding: 0 20px;
+  }
+  .tools-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    justify-content: center;
+    gap: 18px;
+  }
+  .tool-card {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+    padding: 28px 24px;
+    text-decoration: none;
+    color: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    transition: transform 0.18s, box-shadow 0.18s;
+    border: 1.5px solid transparent;
+  }
+  .tool-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.13);
+    border-color: var(--accent);
+  }
+  .tool-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tool-card h2 { font-size: 1rem; font-weight: 700; color: var(--gray-900); }
+  .tool-card p { font-size: 0.83rem; color: var(--gray-600); line-height: 1.5; }
+  .tool-arrow {
+    margin-top: auto;
+    padding-top: 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+</style>
+
+<div class="hero">
+  <h1>The Tools you need<br>for your PDFs</h1>
+  <p>Fast, free, and secure — all processing happens on our server and files are not stored.</p>
+</div>
+
+<div class="tools-section">
+  <div class="tools-grid">
+
+    <a href="/merge/" class="tool-card" style="--accent:#624C8A;">
+      <div class="tool-icon" style="background:#f5f2fa;">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#624C8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 6H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
+          <path d="M16 6h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3"/>
+          <line x1="12" y1="3" x2="12" y2="21"/>
+          <polyline points="9 6 12 3 15 6"/>
+          <polyline points="9 18 12 21 15 18"/>
+        </svg>
+      </div>
+      <h2>Merge PDF</h2>
+      <p>Combine multiple PDF files into one document in seconds.</p>
+      <span class="tool-arrow" style="color:#624C8A;">Merge now →</span>
+    </a>
+
+    <a href="/split/" class="tool-card" style="--accent:#624C8A;">
+      <div class="tool-icon" style="background:#ede8f5;">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#624C8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="3" x2="12" y2="21"/>
+          <path d="M5 8H2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h3"/>
+          <path d="M19 8h3a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-3"/>
+          <polyline points="9 6 12 3 15 6"/>
+          <polyline points="9 18 12 21 15 18"/>
+        </svg>
+      </div>
+      <h2>Split PDF</h2>
+      <p>Extract pages or custom ranges from a PDF into separate files.</p>
+      <span class="tool-arrow" style="color:#624C8A;">Split now →</span>
+    </a>
+
+    <a href="/compress/" class="tool-card" style="--accent:#624C8A;">
+      <div class="tool-icon" style="background:#eef5ee;">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2e7d32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="8 17 12 21 16 17"/>
+          <line x1="12" y1="12" x2="12" y2="21"/>
+          <path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"/>
+        </svg>
+      </div>
+      <h2>Compress PDF</h2>
+      <p>Reduce PDF file size by removing unused objects and compressing streams.</p>
+      <span class="tool-arrow" style="color:#2e7d32;">Compress now →</span>
+    </a>
+
+    <a href="/watermark/" class="tool-card" style="--accent:#624C8A;">
+      <div class="tool-icon" style="background:#fff8ee;">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <line x1="9" y1="12" x2="15" y2="12"/>
+          <line x1="12" y1="9" x2="12" y2="15"/>
+        </svg>
+      </div>
+      <h2>Watermark PDF</h2>
+      <p>Stamp custom text on every page — ideal for marking drafts or confidential docs.</p>
+      <span class="tool-arrow" style="color:#b45309;">Watermark now →</span>
+    </a>
+
+  </div>
+</div>
+{% endblock %}

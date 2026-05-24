@@ -1,0 +1,301 @@
+{% extends "merger/base.html" %}
+{% block title %}Merge PDF — PDF Expert{% endblock %}
+{% block nav_merge %}class="active"{% endblock %}
+{% block content %}
+<style>
+  .file-item-wrap { margin-bottom: 6px; }
+  .preview-strip {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 10px 12px 12px;
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    margin-top: -1px;
+  }
+  .thumb {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .thumb img {
+    border: 1px solid var(--gray-300);
+    border-radius: 4px;
+    height: 90px;
+    width: auto;
+    display: block;
+    background: #fff;
+  }
+  .thumb span {
+    font-size: 0.7rem;
+    color: var(--gray-500);
+  }
+  .thumb-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 90px;
+    padding: 0 12px;
+    font-size: 0.78rem;
+    color: var(--gray-500);
+    font-weight: 500;
+    background: var(--gray-100);
+    border: 1px dashed var(--gray-300);
+    border-radius: 4px;
+  }
+  .preview-btn {
+    background: none;
+    border: 1px solid var(--gray-300);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--gray-600);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .preview-btn:hover:not(:disabled) { background: var(--red-light); color: var(--red); border-color: var(--red); }
+  .preview-btn:disabled { opacity: 0.5; cursor: default; }
+  .download-hint {
+    display: none;
+    background: #e8f5e9;
+    color: #2e7d32;
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    margin-bottom: 12px;
+    align-items: center;
+    gap: 10px;
+  }
+  .download-hint.visible { display: flex; }
+</style>
+
+<div class="card-wrap">
+  <div class="card">
+    <h1>Merge PDF Files</h1>
+    <p class="sub">Select two or more PDF files. Drag to reorder, preview pages, then merge into one document.</p>
+
+    <div class="download-hint" id="download-hint">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
+      Merge complete — your file is downloading.
+    </div>
+
+    <form method="post" enctype="multipart/form-data" id="merge-form" target="_self">
+      {% csrf_token %}
+      <div class="drop-zone" id="drop-zone">
+        <svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#624C8A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <p class="dz-label">Drop PDF files here</p>
+        <p class="dz-hint">or click to browse &mdash; multiple files supported</p>
+        <input type="file" name="pdfs" id="pdf-input" multiple accept="application/pdf" class="hidden">
+      </div>
+
+      <div id="file-list"></div>
+
+      <div id="merge-footer" class="hidden">
+        <div style="margin-bottom:14px;">
+          <label for="merge-filename" style="display:block;font-size:.875rem;font-weight:600;color:var(--gray-700);margin-bottom:6px;">Output filename</label>
+          <input type="text" name="filename" id="merge-filename" value="merged.pdf"
+            style="width:100%;padding:10px 14px;border:1.5px solid var(--gray-300);border-radius:10px;font-size:.9rem;outline:none;transition:border-color .15s;"
+            onfocus="this.style.borderColor='var(--red)'" onblur="this.style.borderColor='var(--gray-300)'">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary hidden" id="merge-btn">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Merge PDFs
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+  const dropZone = document.getElementById('drop-zone');
+  const input = document.getElementById('pdf-input');
+  const fileList = document.getElementById('file-list');
+  const mergeBtn = document.getElementById('merge-btn');
+  const downloadHint = document.getElementById('download-hint');
+  const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  let selectedFiles = [];
+  const previewCache = new Map();
+  const infoCache = new Map(); // key: name|size → info data
+
+  dropZone.addEventListener('click', () => input.click());
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    addFiles([...e.dataTransfer.files].filter(f => f.type === 'application/pdf'));
+  });
+  input.addEventListener('change', () => addFiles([...input.files]));
+
+  document.getElementById('merge-form').addEventListener('submit', () => {
+    setTimeout(() => {
+      downloadHint.classList.add('visible');
+    }, 800);
+  });
+
+  function addFiles(files) {
+    selectedFiles = [...selectedFiles, ...files];
+    renderList();
+    // Fetch info for newly added files in the background
+    files.forEach(f => {
+      const key = cacheKey(f);
+      if (!infoCache.has(key)) {
+        fetchPdfInfo(f, csrfToken).then(d => {
+          if (d && !d.error) {
+            infoCache.set(key, d);
+            // Update the info strip for this file if it's still in the list
+            const idx = selectedFiles.findIndex(sf => cacheKey(sf) === key);
+            if (idx >= 0) {
+              const strip = document.getElementById(`info-${idx}`);
+              if (strip) {
+                strip.innerHTML = buildInfoBadges(d, f.size);
+                strip.classList.remove('hidden');
+              }
+            }
+          }
+        });
+      }
+    });
+  }
+
+  function move(i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= selectedFiles.length) return;
+
+    // FLIP: snapshot y-positions of all wraps before the DOM changes
+    const before = [...fileList.querySelectorAll('.file-item-wrap')]
+      .map(el => el.getBoundingClientRect().top);
+
+    [selectedFiles[i], selectedFiles[j]] = [selectedFiles[j], selectedFiles[i]];
+    renderList();
+
+    // FLIP: items at i and j swapped; animate each from its old position
+    const newWraps = [...fileList.querySelectorAll('.file-item-wrap')];
+    [[i, j], [j, i]].forEach(([newIdx, oldIdx]) => {
+      const el = newWraps[newIdx];
+      if (!el) return;
+      const delta = before[oldIdx] - el.getBoundingClientRect().top;
+      if (!delta) return;
+      el.style.transition = 'none';
+      el.style.transform = `translateY(${delta}px)`;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.transition = 'transform 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+        el.style.transform = 'translateY(0)';
+      }));
+    });
+  }
+
+  function remove(i) {
+    selectedFiles.splice(i, 1);
+    renderList();
+  }
+
+  function cacheKey(f) { return f.name + '|' + f.size; }
+
+  async function togglePreview(i, btn) {
+    const strip = document.getElementById(`preview-${i}`);
+    if (!strip.classList.contains('hidden')) {
+      strip.classList.add('hidden');
+      btn.textContent = 'Preview';
+      return;
+    }
+
+    const key = cacheKey(selectedFiles[i]);
+    if (previewCache.has(key)) {
+      renderThumbs(strip, previewCache.get(key));
+      strip.classList.remove('hidden');
+      btn.textContent = 'Hide preview';
+      return;
+    }
+
+    btn.textContent = 'Loading…';
+    btn.disabled = true;
+
+    const fd = new FormData();
+    fd.append('pdf', selectedFiles[i]);
+    fd.append('csrfmiddlewaretoken', csrfToken);
+
+    try {
+      const resp = await fetch('/preview/', { method: 'POST', body: fd });
+      const data = await resp.json();
+      if (data.error) throw new Error(data.error);
+      previewCache.set(key, { thumbnails: data.thumbnails, page_count: data.page_count });
+      renderThumbs(strip, previewCache.get(key));
+      strip.classList.remove('hidden');
+      btn.textContent = 'Hide preview';
+    } catch (e) {
+      btn.textContent = 'Preview failed';
+    }
+    btn.disabled = false;
+  }
+
+  function renderThumbs(strip, { thumbnails, page_count }) {
+    strip.innerHTML = thumbnails.map(t =>
+      `<div class="thumb"><img src="${t.data}" alt="Page ${t.page}" loading="lazy"><span>p.${t.page}</span></div>`
+    ).join('');
+    if (page_count > thumbnails.length) {
+      strip.innerHTML += `<div class="thumb-more">+${page_count - thumbnails.length} more pages</div>`;
+    }
+  }
+
+  function renderList() {
+    fileList.innerHTML = '';
+    selectedFiles.forEach((f, i) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'file-item-wrap';
+      wrap.innerHTML = `
+        <div class="file-item" style="border-radius:${selectedFiles.length > 1 ? '10px 10px' : '10px'} 10px 10px;">
+          <span style="font-size:0.75rem;font-weight:700;color:var(--gray-500);min-width:18px;text-align:center;">${i+1}</span>
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#624C8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+          </svg>
+          <span class="name">${f.name}</span>
+          <button type="button" class="preview-btn" id="pbtn-${i}" data-i="${i}">Preview</button>
+          <div class="reorder-btns">
+            <button type="button" class="reorder-btn" title="Move up" ${i===0?'disabled':''} data-i="${i}" data-dir="-1">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <button type="button" class="reorder-btn" title="Move down" ${i===selectedFiles.length-1?'disabled':''} data-i="${i}" data-dir="1">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+          <button type="button" class="reorder-btn" title="Remove" data-remove="${i}" style="color:#4a3870;margin-left:2px;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="pdf-info ${infoCache.has(cacheKey(f)) ? '' : 'hidden'}" id="info-${i}">
+          ${infoCache.has(cacheKey(f)) ? buildInfoBadges(infoCache.get(cacheKey(f)), f.size) : ''}
+        </div>
+        <div class="preview-strip hidden" id="preview-${i}"></div>
+      `;
+      fileList.appendChild(wrap);
+    });
+
+    fileList.querySelectorAll('[data-dir]').forEach(btn =>
+      btn.addEventListener('click', () => move(+btn.dataset.i, +btn.dataset.dir)));
+    fileList.querySelectorAll('[data-remove]').forEach(btn =>
+      btn.addEventListener('click', () => remove(+btn.dataset.remove)));
+    fileList.querySelectorAll('.preview-btn').forEach(btn =>
+      btn.addEventListener('click', () => togglePreview(+btn.dataset.i, btn)));
+
+    const showFooter = selectedFiles.length >= 2;
+    mergeBtn.classList.toggle('hidden', !showFooter);
+    document.getElementById('merge-footer').classList.toggle('hidden', !showFooter);
+    const dt = new DataTransfer();
+    selectedFiles.forEach(f => dt.items.add(f));
+    input.files = dt.files;
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,133 @@
+{% extends "merger/base.html" %}
+{% block title %}Split PDF — PDF Expert{% endblock %}
+{% block nav_split %}class="active"{% endblock %}
+{% block content %}
+<div class="card-wrap">
+  <div class="card">
+    <h1>Split PDF File</h1>
+    <p class="sub">Upload a PDF and extract every page or a custom range of pages into separate files.</p>
+
+    <div class="download-hint hidden" id="download-hint" style="background:#e8f5e9;color:#2e7d32;border-radius:10px;padding:14px 18px;font-size:.875rem;font-weight:500;margin-bottom:12px;display:flex;align-items:center;gap:10px;">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
+      Split complete — your ZIP is downloading.
+    </div>
+    <form method="post" enctype="multipart/form-data" id="split-form">
+      {% csrf_token %}
+      <div class="drop-zone" id="drop-zone">
+        <svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#624C8A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <p class="dz-label">Drop a PDF file here</p>
+        <p class="dz-hint">or click to browse</p>
+        <input type="file" name="pdf" id="pdf-input" accept="application/pdf" class="hidden">
+      </div>
+
+      <div id="file-info"></div>
+
+      <div id="split-options" class="hidden">
+        <div class="split-mode">
+          <label>Split mode</label>
+          <div class="radio-group">
+            <label class="radio-card">
+              <input type="radio" name="split_mode" value="all" checked>
+              <div>
+                <div class="rc-title">All pages</div>
+                <div class="rc-desc">Each page becomes a separate PDF</div>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="split_mode" value="ranges">
+              <div>
+                <div class="rc-title">Custom ranges</div>
+                <div class="rc-desc">Define which pages to extract</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div id="range-section" class="range-section hidden">
+          <label for="ranges">Page ranges</label>
+          <input type="text" name="ranges" id="ranges" class="range-input"
+                 placeholder="e.g. 1-3, 5, 7-9">
+          <p class="range-hint">
+            Separate ranges with commas. Each range becomes one PDF in the ZIP.<br>
+            Examples: <code>1-3</code> &nbsp;<code>5</code> &nbsp;<code>7-9, 12</code>
+          </p>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label for="split-filename" style="display:block;font-size:.875rem;font-weight:600;color:var(--gray-700);margin-bottom:6px;">Output filename</label>
+          <input type="text" name="filename" id="split-filename" value="split_pages.zip"
+            style="width:100%;padding:10px 14px;border:1.5px solid var(--gray-300);border-radius:10px;font-size:.9rem;outline:none;transition:border-color .15s;"
+            onfocus="this.style.borderColor='var(--red)'" onblur="this.style.borderColor='var(--gray-300)'">
+        </div>
+        <button type="submit" class="btn btn-primary" id="split-btn" style="background:#624C8A;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="3" x2="12" y2="21"/>
+            <polyline points="9 6 12 3 15 6"/>
+            <polyline points="9 18 12 21 15 18"/>
+          </svg>
+          Split PDF
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const dropZone = document.getElementById('drop-zone');
+  const input = document.getElementById('pdf-input');
+  const fileInfo = document.getElementById('file-info');
+  const splitOptions = document.getElementById('split-options');
+  const rangeSection = document.getElementById('range-section');
+  const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+  dropZone.addEventListener('click', () => input.click());
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const files = [...e.dataTransfer.files].filter(f => f.type === 'application/pdf');
+    if (files.length) setFile(files[0]);
+  });
+  input.addEventListener('change', () => { if (input.files[0]) setFile(input.files[0]); });
+
+  function setFile(f) {
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    input.files = dt.files;
+    fileInfo.innerHTML = `
+      <div class="file-item" style="border-radius:10px 10px 0 0;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#624C8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+        </svg>
+        <span class="name">${f.name}</span>
+        <span class="size">${(f.size/1024).toFixed(1)} KB</span>
+      </div>
+      <div class="pdf-info" id="pdf-info-strip">
+        <span class="pdf-info-badge" style="opacity:.5">Loading info…</span>
+      </div>`;
+    splitOptions.classList.remove('hidden');
+    fetchPdfInfo(f, csrfToken).then(d => {
+      const strip = document.getElementById('pdf-info-strip');
+      if (strip && d && !d.error) strip.innerHTML = buildInfoBadges(d, f.size);
+    });
+  }
+
+  document.querySelectorAll('input[name=split_mode]').forEach(radio => {
+    radio.addEventListener('change', () => {
+      rangeSection.classList.toggle('hidden', radio.value !== 'ranges');
+    });
+  });
+
+  document.getElementById('split-form').addEventListener('submit', () => {
+    setTimeout(() => {
+      const hint = document.getElementById('download-hint');
+      hint.style.display = 'flex';
+    }, 800);
+  });
+</script>
+{% endblock %}
