@@ -8,6 +8,8 @@ disk and no files are retained after the response is sent.
 ![Django](https://img.shields.io/badge/Django-6.0.5-green)
 ![License](https://img.shields.io/badge/license-MIT-purple)
 
+![PDF Expert screenshot](screenshot.png)
+
 ---
 
 ## Features
